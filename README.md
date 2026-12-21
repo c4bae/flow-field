@@ -1,6 +1,6 @@
 # flow-field
 
-A small reinforcement learning experiment: teach a tiny model to make art with code.
+A small RL experiment around teaching a tiny neural network to make art with code
 
 A small PyTorch policy picks the settings for a flow-field drawing. Python (numpy + Pillow) renders the drawing. The reward is how close the drawing looks to a target silhouette image, scored with a blurred pixel difference plus SSIM. The model's weights are nudged toward settings that score higher, and the loop repeats.
 
