@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 90 980 660" width="980" height="660">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#1e1e1e" stroke-width="1.5"/></marker></defs>
+<rect x="-30" y="90" width="980" height="660" fill="#ffffff"/>
+<rect x="0" y="120" width="220" height="100" rx="16" fill="#a5d8ff" stroke="#1e1e1e" stroke-width="2"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" fill="#1e1e1e" text-anchor="middle"><tspan x="110.0" y="165.0">1. Target image</tspan><tspan x="110.0" y="190.0">(cat silhouette)</tspan></text>
+<rect x="330" y="120" width="240" height="100" rx="16" fill="#d0bfff" stroke="#1e1e1e" stroke-width="2"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" fill="#1e1e1e" text-anchor="middle"><tspan x="450.0" y="165.0">2. Tiny model</tspan><tspan x="450.0" y="190.0">(PyTorch) picks settings</tspan></text>
+<rect x="680" y="120" width="240" height="100" rx="16" fill="#fff3bf" stroke="#1e1e1e" stroke-width="2"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" fill="#1e1e1e" text-anchor="middle"><tspan x="800.0" y="165.0">3. Render</tspan><tspan x="800.0" y="190.0">(draw flow field)</tspan></text>
+<rect x="680" y="400" width="240" height="120" rx="16" fill="#ffd8a8" stroke="#1e1e1e" stroke-width="2"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" fill="#1e1e1e" text-anchor="middle"><tspan x="800.0" y="455.0">4. Reward</tspan><tspan x="800.0" y="480.0">blur diff + SSIM</tspan></text>
+<rect x="330" y="620" width="240" height="100" rx="16" fill="#b2f2bb" stroke="#1e1e1e" stroke-width="2"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" fill="#1e1e1e" text-anchor="middle"><tspan x="450.0" y="665.0">5. Update weights</tspan><tspan x="450.0" y="690.0">toward higher scores</tspan></text>
+<polyline points="220,170 330,170" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" marker-end="url(#ah)"/>
+<polyline points="570,170 680,170" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="16" fill="#555555" text-anchor="start"><tspan x="590.0" y="158.0">settings</tspan></text>
+<polyline points="800,220 800,400" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="16" fill="#555555" text-anchor="start"><tspan x="810.0" y="326.0">image</tspan></text>
+<polyline points="110,220 110,460 680,460" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#ah)"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="16" fill="#555555" text-anchor="start"><tspan x="170.0" y="448.0">compare against target</tspan></text>
+<polyline points="800,520 800,670 570,670" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="16" fill="#555555" text-anchor="start"><tspan x="620.0" y="659.0">score</tspan></text>
+<polyline points="450,620 450,220" fill="none" stroke="#1e1e1e" stroke-width="2" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text font-family="Virgil, 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="16" fill="#555555" text-anchor="start"><tspan x="460.0" y="436.0">repeat</tspan></text>
+</svg>
