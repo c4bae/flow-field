@@ -2,19 +2,19 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import zoom
 
-SIZE = 128 # 128 x 128 canvas
+SIZE = 128  # 128 x 128 canvas
 
 # name: (low, high). The policy outputs 0..1 for each, and we stretch it into this range.
 PARAM_RANGES = {
-    "swirl":        (0.0, 1.0),   # 0 = pure noise, 1 = pure circles
-    "noise_cells":  (2.0, 12.0),  # how bumpy the noise is (more cells = wigglier)
-    "center_x":     (0.2, 0.8),   # center in x, as a fraction of the canvas
-    "center_y":     (0.2, 0.8),   # center in y, as a fraction of the canvas
-    "spawn_radius": (0.0, 0.5),   # particles start around a ring this far from center
-    "spawn_spread": (0.1, 0.5),   # how loosely they cluster around that ring
-    "n_particles":  (20, 300),    # number of points
-    "steps":        (5, 50),     # how many times a point moves n step size
-    "step_size":    (0.5, 3.0),   # pixels moved per step
+    "swirl": (0.0, 1.0),  # 0 = pure noise, 1 = pure circles
+    "noise_cells": (2.0, 12.0),  # how bumpy the noise is (more cells = wigglier)
+    "center_x": (0.2, 0.8),  # center in x, as a fraction of the canvas
+    "center_y": (0.2, 0.8),  # center in y, as a fraction of the canvas
+    "spawn_radius": (0.0, 0.5),  # particles start around a ring this far from center
+    "spawn_spread": (0.1, 0.5),  # how loosely they cluster around that ring
+    "n_particles": (20, 300),  # number of points
+    "steps": (5, 50),  # how many times a point moves n step size
+    "step_size": (0.5, 3.0),  # pixels moved per step
 }
 PARAM_NAMES = list(PARAM_RANGES)
 N_PARAMS = len(PARAM_NAMES)
@@ -23,7 +23,9 @@ N_PARAMS = len(PARAM_NAMES)
 def params_from_vector(v):
     """Map a vector of N_PARAMS numbers in [0, 1] to a dict of real settings."""
     v = np.clip(np.asarray(v, dtype=float), 0.0, 1.0)
-    return {name: lo + x * (hi - lo) for (name, (lo, hi)), x in zip(PARAM_RANGES.items(), v)}
+    return {
+        name: lo + x * (hi - lo) for (name, (lo, hi)), x in zip(PARAM_RANGES.items(), v)
+    }
 
 
 def _angle_field(p, rng):
@@ -58,8 +60,13 @@ def render(params, seed=0):
     n = int(round(p["n_particles"]))
     theta = rng.uniform(0, 2 * np.pi, n)
     r = (p["spawn_radius"] + rng.normal(0, p["spawn_spread"] * 0.5, n)) * SIZE
-    pos = np.stack([p["center_x"] * SIZE + r * np.cos(theta),
-                    p["center_y"] * SIZE + r * np.sin(theta)], axis=1)
+    pos = np.stack(
+        [
+            p["center_x"] * SIZE + r * np.cos(theta),
+            p["center_y"] * SIZE + r * np.sin(theta),
+        ],
+        axis=1,
+    )
 
     # Move every particle along the arrows, remembering where it went.
     steps = int(round(p["steps"]))
@@ -89,11 +96,22 @@ if __name__ == "__main__":
     for i in range(4):
         v = rng.uniform(0, 1, N_PARAMS)
         render(v, seed=i).save(out / f"random_{i}.png")
-        print(f"outputs/random_{i}.png", {k: round(float(x), 2) for k, x in params_from_vector(v).items()})
+        print(
+            f"outputs/random_{i}.png",
+            {k: round(float(x), 2) for k, x in params_from_vector(v).items()},
+        )
 
     # A hand-picked "circle-ish" drawing
-    circle_ish = dict(swirl=1.0, noise_cells=4, center_x=0.5, center_y=0.5,
-                      spawn_radius=0.3, spawn_spread=0.03, n_particles=150,
-                      steps=30, step_size=1.5)
+    circle_ish = dict(
+        swirl=1.0,
+        noise_cells=4,
+        center_x=0.5,
+        center_y=0.5,
+        spawn_radius=0.3,
+        spawn_spread=0.03,
+        n_particles=150,
+        steps=30,
+        step_size=1.5,
+    )
     render(circle_ish).save(out / "circle_ish.png")
     print("outputs/circle_ish.png (hand-picked, close to data/circle.png)")
