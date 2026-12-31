@@ -11,7 +11,7 @@ PARAM_RANGES = {
     "center_x": (0.2, 0.8),  # center in x, as a fraction of the canvas
     "center_y": (0.2, 0.8),  # center in y, as a fraction of the canvas
     "spawn_radius": (0.0, 0.5),  # particles start around a ring this far from center
-    "spawn_spread": (0.1, 0.5),  # how loosely they cluster around that ring
+    "spawn_spread": (0.0, 0.5),  # how loosely they cluster around that ring
     "n_particles": (20, 300),  # number of points
     "steps": (5, 50),  # how many times a point moves n step size
     "step_size": (0.5, 3.0),  # pixels moved per step
