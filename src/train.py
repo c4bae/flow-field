@@ -2,6 +2,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 from render import render, N_PARAMS
 from reward import iou_reward
+from tqdm import trange
 
 # Remove seed argument for different guesses with every run
 rng = np.random.default_rng()
@@ -12,12 +13,11 @@ def random_search(target_path: str, n_trials: int) -> tuple[float, list[float]]:
     best = (0, None)
     upper_bound = np.nextafter(1.0, 1.1)
     with Image.open(target_path) as target_img:
-        for i in range(n_trials):
+        for i in trange(n_trials):
             params = rng.uniform(0.0, upper_bound, N_PARAMS)
 
             img = render(params)
             iou = iou_reward(img, target_img)
-            print(f"Iteration {i}: iou value of {iou}")
             if iou > best[0]:
                 best = (iou, params)
 
@@ -39,7 +39,7 @@ def reinforce(
     )
 
     with Image.open(target_path) as target_img:
-        for _ in range(epochs):
+        for _ in trange(epochs):
             # Extend the params to rows = batch_size (with the same rows)
             params = np.repeat(params_row, batch_size, axis=0)
 
@@ -79,7 +79,7 @@ def reinforce(
 
 if __name__ == "__main__":
     ### REINFORCE ALGORITHM
-    epochs = 10000
+    epochs = 200
     learning_rate = 10
     target_path = "./data/circle.png"
     score, params = reinforce(target_path, epochs, learning_rate)
@@ -108,7 +108,7 @@ if __name__ == "__main__":
     canvas.save(f"./outputs/{epochs}_reinforce.png")
 
     ### RANDOM SEARCH ALGORITHM
-    # num_iterations = 500000
+    # num_iterations = 50
     # target_path = "./data/circle.png"
     # score, params = random_search(target_path, num_iterations)
     # img = render(params)
