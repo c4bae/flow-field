@@ -1,6 +1,6 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
-from render import render, N_PARAMS
+from render_circle import render, N_PARAMS
 from reward import iou_reward
 from tqdm import trange
 
@@ -79,38 +79,10 @@ def reinforce(
 
 if __name__ == "__main__":
     ### REINFORCE ALGORITHM
-    epochs = 200
-    learning_rate = 10
-    target_path = "./data/circle.png"
-    score, params = reinforce(target_path, epochs, learning_rate)
-    img = render(params)
-
-    # Add score and iteration count text to output image
-    img = ImageOps.expand(img, border=(0, 0, 0, 2), fill="black")
-    img = ImageOps.expand(img, border=(0, 0, 0, 20), fill="white")
-    draw = ImageDraw.Draw(img)
-
-    draw.text((5, 134), f"IoU: {score:.2f}, Epochs (bs = 16): {epochs}")
-
-    # Combine target image with output image to make one final image
-    canvas = Image.new("RGB", (258, 150))
-    with Image.open(target_path) as target_img:
-        # Add appropriate borders and "target image" text
-        target_img = ImageOps.expand(target_img, border=(0, 0, 0, 2), fill="black")
-        target_img = ImageOps.expand(target_img, border=(0, 0, 0, 20), fill="white")
-        draw = ImageDraw.Draw(target_img)
-
-        draw.text((64, 140), f"Target Image", anchor="mm")
-
-        canvas.paste(img, (0, 0))
-        canvas.paste(target_img, (130, 0))
-
-    canvas.save(f"./outputs/{epochs}_reinforce.png")
-
-    ### RANDOM SEARCH ALGORITHM
-    # num_iterations = 50
+    # epochs = 10000
+    # learning_rate = 10
     # target_path = "./data/circle.png"
-    # score, params = random_search(target_path, num_iterations)
+    # score, params = reinforce(target_path, epochs, learning_rate)
     # img = render(params)
 
     # # Add score and iteration count text to output image
@@ -118,7 +90,7 @@ if __name__ == "__main__":
     # img = ImageOps.expand(img, border=(0, 0, 0, 20), fill="white")
     # draw = ImageDraw.Draw(img)
 
-    # draw.text((5, 134), f"IoU: {score:.2f}, Runs: {num_iterations}")
+    # draw.text((5, 134), f"IoU: {score:.2f}, Epochs: {epochs}")
 
     # # Combine target image with output image to make one final image
     # canvas = Image.new("RGB", (258, 150))
@@ -133,4 +105,32 @@ if __name__ == "__main__":
     #     canvas.paste(img, (0, 0))
     #     canvas.paste(target_img, (130, 0))
 
-    # canvas.save(f"./outputs/{num_iterations}_random.png")
+    # canvas.save(f"./outputs/{epochs}_reinforce.png")
+
+    ### RANDOM SEARCH ALGORITHM
+    num_iterations = 100000
+    target_path = "./data/circle.png"
+    score, params = random_search(target_path, num_iterations)
+    img = render(params)
+
+    # Add score and iteration count text to output image
+    img = ImageOps.expand(img, border=(0, 0, 0, 2), fill="black")
+    img = ImageOps.expand(img, border=(0, 0, 0, 20), fill="white")
+    draw = ImageDraw.Draw(img)
+
+    draw.text((5, 134), f"IoU: {score:.2f}, Runs: {num_iterations}")
+
+    # Combine target image with output image to make one final image
+    canvas = Image.new("RGB", (258, 150))
+    with Image.open(target_path) as target_img:
+        # Add appropriate borders and "target image" text
+        target_img = ImageOps.expand(target_img, border=(0, 0, 0, 2), fill="black")
+        target_img = ImageOps.expand(target_img, border=(0, 0, 0, 20), fill="white")
+        draw = ImageDraw.Draw(target_img)
+
+        draw.text((64, 140), f"Target Image", anchor="mm")
+
+        canvas.paste(img, (0, 0))
+        canvas.paste(target_img, (130, 0))
+
+    canvas.save(f"./outputs/{num_iterations}_random.png")
