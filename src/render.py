@@ -1,117 +1,183 @@
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import zoom
 
-SIZE = 128  # 128 x 128 canvas
+# No longer limited to circular shapes
+def render(angles, lines, background="white", smooth=4):
+    """Draw lines that follow a flow field.
 
-# name: (low, high). The policy outputs 0..1 for each, and we stretch it into this range.
-PARAM_RANGES = {
-    "swirl": (0.0, 1.0),  # 0 = pure noise, 1 = pure circles
-    "noise_cells": (2.0, 12.0),  # how bumpy the noise is (more cells = wigglier)
-    "center_x": (0.2, 0.8),  # center in x, as a fraction of the canvas
-    "center_y": (0.2, 0.8),  # center in y, as a fraction of the canvas
-    "spawn_radius": (0.0, 0.5),  # particles start around a ring this far from center
-    "spawn_spread": (0.0, 0.5),  # how loosely they cluster around that ring
-    "n_particles": (20, 300),  # number of points
-    "steps": (5, 50),  # how many times a point moves n step size
-    "step_size": (0.5, 3.0),  # pixels moved per step
-}
-PARAM_NAMES = list(PARAM_RANGES)
-N_PARAMS = len(PARAM_NAMES)
+    angles: 2D list (or array) of arrow directions in radians. angles[y][x] is
+        the arrow at pixel (x, y), and the picture is the same size as this grid.
+        0 points right, pi/2 points down (y grows downward in images).
+    lines: a list of dicts, one per line, drawn in order (later ones on top):
+        {"x": 64, "y": 64, "step_size": 1.5, "steps": 30, "color": "red", "width": 1}
+        x and y are where the line starts, in pixels.
 
+    smooth: draw this many times bigger, then shrink, so edges come out smooth.
+        1 turns it off.
 
-def params_from_vector(v):
-    """Map a vector of N_PARAMS numbers in [0, 1] to a dict of real settings."""
-    v = np.clip(np.asarray(v, dtype=float), 0.0, 1.0)
-    return {
-        name: lo + x * (hi - lo) for (name, (lo, hi)), x in zip(PARAM_RANGES.items(), v)
-    }
-
-
-def _angle_field(p, rng):
-    """Build a SIZE x SIZE grid of arrow directions (in radians)."""
-    # Smooth noise: a small random grid, blown up with smooth interpolation.
-    cells = max(2, int(round(p["noise_cells"])))
-    coarse = rng.uniform(0, 2 * np.pi, size=(cells, cells))
-    noise = zoom(coarse, SIZE / cells, order=3)[:SIZE, :SIZE]
-
-    # Swirl: arrows that point around the center (perpendicular to the radius).
-    ys, xs = np.mgrid[0:SIZE, 0:SIZE]
-    cx, cy = p["center_x"] * SIZE, p["center_y"] * SIZE
-    swirl = np.arctan2(ys - cy, xs - cx) + np.pi / 2
-
-    # Blend the two as unit vectors (blending raw angles would wrap badly).
-    w = p["swirl"]
-    dx = (1 - w) * np.cos(noise) + w * np.cos(swirl)
-    dy = (1 - w) * np.sin(noise) + w * np.sin(swirl)
-    return np.arctan2(dy, dx)
-
-
-def render(params, seed=0):
-    """Draw a flow field. `params` is a dict (see PARAM_RANGES) or a 0..1 vector.
-
-    Returns a grayscale PIL image: dark lines on white, same as the target.
+    Returns an RGB PIL image.
     """
-    p = params if isinstance(params, dict) else params_from_vector(params)
-    rng = np.random.default_rng(seed)
-    angles = _angle_field(p, rng)
+    angles = np.asarray(angles, dtype=float)
+    height, width = angles.shape
 
-    # Spawn particles on a fuzzy ring around the center.
-    n = int(round(p["n_particles"]))
-    theta = rng.uniform(0, 2 * np.pi, n)
-    r = (p["spawn_radius"] + rng.normal(0, p["spawn_spread"] * 0.5, n)) * SIZE
-    pos = np.stack(
-        [
-            p["center_x"] * SIZE + r * np.cos(theta),
-            p["center_y"] * SIZE + r * np.sin(theta),
-        ],
-        axis=1,
-    )
-
-    # Move every particle along the arrows, remembering where it went.
-    steps = int(round(p["steps"]))
-    path = [pos.copy()]
-    for _ in range(steps):
-        ix = np.clip(pos[:, 0].astype(int), 0, SIZE - 1)
-        iy = np.clip(pos[:, 1].astype(int), 0, SIZE - 1)
-        a = angles[iy, ix]
-        pos = pos + p["step_size"] * np.stack([np.cos(a), np.sin(a)], axis=1)
-        path.append(pos.copy())
-    path = np.stack(path, axis=1)  # (n_particles, steps + 1, 2)
-
-    img = Image.new("L", (SIZE, SIZE), 255)
+    img = Image.new("RGB", (width * smooth, height * smooth), background)
     draw = ImageDraw.Draw(img)
-    for line in path:
-        draw.line([tuple(pt) for pt in line], fill=0, width=1)
-    return img
+
+    for line in lines:
+        x, y = line["x"], line["y"]
+        path = [(x, y)]
+
+        for _ in range(line["steps"]):
+            # Stop once the line walks off the canvas.
+            if not (0 <= x < width and 0 <= y < height):
+                break
+            angle = angles[int(y), int(x)]
+            x += line["step_size"] * np.cos(angle)
+            y += line["step_size"] * np.sin(angle)
+            path.append((x, y))
+
+        if len(path) > 1:
+            big_path = [(px * smooth, py * smooth) for px, py in path]
+            big_width = line["width"] * smooth
+            draw.line(big_path, fill=line["color"], width=big_width)
+
+            # A dot at every point fills the tiny gaps between segments.
+            r = big_width / 2
+            if r > 1:
+                for px, py in big_path:
+                    draw.ellipse((px - r, py - r, px + r, py + r), fill=line["color"])
+
+    # Shrink to given width and height for anti-aliasing
+    return img.resize((width, height), Image.LANCZOS)
 
 
 if __name__ == "__main__":
-    # Writes a few random drawings to outputs/
-    from pathlib import Path
-
-    out = Path("outputs")
-    out.mkdir(exist_ok=True)
-    rng = np.random.default_rng(42)
-    for i in range(4):
-        v = rng.uniform(0, 1, N_PARAMS)
-        render(v, seed=i).save(out / f"random_{i}.png")
-        print(
-            f"outputs/random_{i}.png",
-            {k: round(float(x), 2) for k, x in params_from_vector(v).items()},
-        )
-
-    # A hand-picked "circle-ish" drawing
-    circle_ish = dict(
-        swirl=1.0,
-        noise_cells=4,
-        center_x=0.5,
-        center_y=0.5,
-        spawn_radius=0.3,
-        spawn_spread=0.03,
-        n_particles=150,
-        steps=30,
-        step_size=1.5,
+    ### EXAMPLE FLOW FIELD
+    v, u = np.mgrid[0:1024, 0:1024] / 1024
+    angles = (
+        0.35
+        + 1.1 * np.sin(2 * np.pi * (0.9 * u + 0.5 * v) + 0.6)
+        + 0.8 * np.sin(2 * np.pi * (1.3 * v - 0.4 * u) + 2.1)
+        + 0.4 * np.cos(2 * np.pi * (1.1 * u + 1.2 * v) + 4.0)
     )
-    render(circle_ish).save(out / "circle_ish.png")
-    print("outputs/circle_ish.png (hand-picked, close to data/circle.png)")
+
+    # (color, width): [(x, y, steps), ...]
+    groups = {
+        ("#0b3954", 12): [
+            (532,784,32), (448,616,61),
+        ],
+        ("#3aafa9", 12): [
+            (528,478,86), (836,388,33),
+        ],
+        ("#c8553d", 12): [
+            (660,738,38),
+        ],
+        ("#e76f51", 12): [
+            (52,218,32),
+        ],
+        ("#f4a261", 12): [
+            (516,566,89),
+        ],
+        ("#087e8b", 8): [
+            (246,38,46), (14,644,83), (396,562,29), (426,708,55), (644,438,34), (212,86,33), (76,672,33),
+        ],
+        ("#0b3954", 8): [
+            (230,308,89), (378,4,44), (560,330,49), (738,536,30), (412,4,37), (6,302,28), (128,1012,26), (678,566,25),
+            (548,766,31),
+        ],
+        ("#3aafa9", 8): [
+            (826,692,50), (430,34,63),
+        ],
+        ("#c8553d", 8): [
+            (182,36,27), (258,66,38),
+        ],
+        ("#e76f51", 8): [
+            (336,740,52), (152,730,67), (572,110,31),
+        ],
+        ("#f4a261", 8): [
+            (64,422,25), (902,780,32), (730,770,22),
+        ],
+        ("#087e8b", 4): [
+            (840,816,27), (656,584,47), (352,604,53), (84,770,60), (776,738,22), (120,182,21), (686,272,26), (528,644,64),
+            (170,942,19), (16,982,19), (700,252,14), (476,366,18), (18,554,72), (88,484,24), (370,838,18), (612,54,15),
+            (402,732,16), (716,324,17), (130,538,13), (96,50,21), (860,656,22), (6,16,25), (852,78,28), (18,1002,13),
+            (548,20,18), (534,26,23),
+        ],
+        ("#0b3954", 4): [
+            (12,198,60), (620,654,65), (994,340,25), (478,644,69), (254,192,23), (626,196,49), (166,28,51), (258,468,27),
+            (846,690,28), (960,158,15), (486,16,37), (622,344,43), (178,64,56), (34,414,28), (32,950,31), (754,674,53),
+            (676,690,49), (104,668,28), (544,620,25), (312,600,21), (514,376,17), (282,170,15), (318,172,14), (272,1023,14),
+            (1004,248,14), (932,728,13), (340,32,13), (558,760,17), (654,328,18), (970,360,13), (548,4,15), (300,656,16),
+            (342,12,18),
+        ],
+        ("#3aafa9", 4): [
+            (520,892,18), (40,464,43), (880,594,18), (88,816,45), (578,534,14), (740,216,13), (70,540,19), (862,880,19),
+        ],
+        ("#c8553d", 4): [
+            (278,974,26), (458,380,61), (68,564,17), (940,766,15), (538,814,14),
+        ],
+        ("#e76f51", 4): [
+            (274,902,34), (674,438,45), (760,594,34), (822,898,16), (390,136,85), (330,786,34), (346,418,17), (748,582,15),
+            (0,536,18), (152,754,21), (348,702,14), (2,750,13), (906,892,17), (452,448,20), (774,78,17), (582,584,13),
+        ],
+        ("#f4a261", 4): [
+            (830,140,62), (416,572,44), (632,416,28), (390,66,17), (984,880,18), (540,550,27), (726,636,16),
+        ],
+        ("#087e8b", 2): [
+            (422,944,10), (220,254,16), (484,34,39), (458,730,33), (76,888,24), (448,500,43), (976,908,14), (944,72,69),
+            (636,534,12), (50,562,52), (282,82,23), (800,448,15), (474,770,32), (14,1020,21), (918,44,13), (866,614,20),
+            (670,644,10), (236,882,9), (646,552,17), (6,496,10), (48,492,10), (688,354,18), (808,170,16), (16,736,43),
+            (404,770,11), (524,28,11), (424,578,17), (472,70,13), (12,404,13), (674,530,26), (930,30,11), (490,704,9),
+            (230,164,14), (1016,400,9), (672,594,10), (446,120,10), (486,624,15), (136,36,24), (0,206,9), (272,646,11),
+            (742,764,27), (98,20,12), (80,30,9), (338,886,10), (212,198,15), (560,622,12), (684,442,11), (772,694,14),
+            (896,128,13), (172,634,10), (680,70,14), (940,820,15), (910,770,16), (928,840,23), (660,238,10), (810,48,9),
+            (214,572,9), (444,574,15), (980,816,11), (788,174,13), (496,582,13), (456,8,9), (4,868,9),
+        ],
+        ("#0b3954", 2): [
+            (164,628,64), (60,396,37), (926,584,13), (48,32,23), (52,346,30), (80,782,33), (252,404,9), (34,516,53),
+            (810,894,17), (76,608,59), (986,296,34), (872,774,33), (378,778,26), (292,54,45), (318,754,31), (330,652,14),
+            (440,676,49), (58,732,53), (778,526,14), (210,540,10), (8,334,11), (364,420,9), (772,760,17), (872,126,30),
+            (482,678,15), (202,588,28), (562,486,31), (472,554,23), (748,618,14), (2,890,20), (580,660,26), (16,690,12),
+            (12,852,17), (54,928,11), (338,582,16), (170,1020,14), (4,480,11), (54,100,14), (668,764,16), (68,306,13),
+            (184,658,18), (174,606,9), (698,460,13), (130,24,11), (556,690,13), (570,724,10), (378,668,10), (802,752,9),
+            (184,78,14), (2,574,37), (134,986,13), (62,586,15), (388,956,9), (620,514,11), (884,808,10), (860,690,9),
+            (398,78,17), (604,408,11), (812,822,9), (252,4,11), (274,172,10), (634,136,18), (444,638,11), (984,950,9),
+            (6,436,9), (754,60,11), (24,730,9), (2,768,19), (28,18,13), (40,238,9),
+        ],
+        ("#3aafa9", 2): [
+            (656,760,34), (100,992,53), (654,624,50), (120,528,22), (756,944,10), (486,824,10), (886,888,18), (714,774,32),
+            (206,1016,14), (270,138,18), (432,440,13), (330,674,45), (764,372,14), (26,908,43), (974,70,26), (414,610,15),
+            (216,760,14), (440,10,31), (268,68,25), (548,552,42), (334,1014,14), (62,38,16), (48,658,15), (154,876,15),
+            (26,1023,9), (10,278,9), (490,76,10), (852,774,15), (864,670,21), (308,118,14), (748,662,11), (236,618,15),
+            (490,498,16), (524,602,27), (630,906,9), (844,136,12), (90,242,9), (166,1010,11), (76,658,14), (288,602,13),
+            (628,688,16),
+        ],
+        ("#c8553d", 2): [
+            (382,32,30), (608,676,55), (730,486,20), (1012,344,23), (24,276,30), (532,704,49), (412,550,13), (552,724,16),
+            (244,220,13), (840,50,11), (668,882,17), (906,448,10), (616,320,10), (1012,214,10), (22,808,14), (422,54,9),
+        ],
+        ("#e76f51", 2): [
+            (950,566,10), (642,816,26), (518,76,10), (318,800,38), (656,532,49), (302,672,19), (130,850,32), (108,636,50),
+            (962,940,10), (336,88,21), (670,328,12), (238,578,11), (282,998,21), (706,410,13), (356,96,15), (628,774,15),
+            (620,300,11), (4,460,10), (642,458,9), (208,50,20), (644,366,10), (42,10,9), (748,274,9), (896,884,18),
+            (30,766,9), (468,726,10), (724,814,11), (786,636,10),
+        ],
+        ("#f4a261", 2): [
+            (918,128,38), (754,308,17), (274,720,23), (866,86,28), (298,128,30), (916,84,21), (624,522,37), (92,474,17),
+            (454,686,36), (124,308,14), (676,456,17), (826,934,12), (88,544,15), (952,340,11), (300,14,13), (858,130,19),
+            (850,722,9), (64,1004,10), (360,18,19), (186,702,20), (554,58,24), (394,668,21), (588,502,29), (944,746,12),
+            (932,664,11), (656,708,11), (682,830,18), (62,848,12), (410,676,9), (666,616,9), (1018,360,18), (408,842,11),
+            (550,700,15), (194,680,13), (548,412,9), (844,798,10), (174,170,20), (12,840,10), (1016,282,11), (206,530,10),
+            (12,698,12), (842,152,9), (880,48,10), (44,498,13), (754,704,9), (804,74,21), (254,714,11), (386,38,12),
+        ],
+    }
+
+    lines = [
+        {"x": x, "y": y, "step_size": 8, "steps": steps, "color": color, "width": width}
+        for (color, width), starts in groups.items()
+        for x, y, steps in starts
+    ]
+
+    background = "#faf3e3"
+
+    img = render(angles, lines, background).save("./outputs/sample_flow.png")
